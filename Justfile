@@ -10,13 +10,6 @@ base := env("BUILD_BASE", "quay.io/fedora/fedora-bootc:" + branch)
 
 profile := env("BUILD_PROFILE", "proxy")
 
-# disk image build vars
-
-bib := env("BUILD_BIB", "quay.io/centos-bootc/bootc-image-builder:latest")
-disk_type := env("BUILD_DISK_TYPE", "iso")
-bib_config := env("BUILD_BIB_CONFIG", "./bootc-image-builder.toml")
-rootfs := env("BUILD_ROOTFS", "btrfs")
-
 [private]
 pull-image name:
     #!/usr/bin/env bash
@@ -76,19 +69,19 @@ prepare_unattended username password pubkey:
     sed -i 's#@PUBKEY@#{{pubkey}}#' "{{bib_config}}"
 
 disk *ARGS:
-    sudo mkdir -p output
-    sudo podman run \
+    mkdir -p ./output
+    podman run \
         --rm -it --privileged \
-        --security-opt label=type:unconfined_t \
-        -v {{bib_config}}:/config.toml:ro \
-        -v ./output:/output \
+        --security-opt=label=disable \
         -v /var/lib/containers/storage:/var/lib/containers/storage \
-        {{ARGS}} \
-        {{bib}} \
-            --use-librepo=True \
-            --type={{disk_type}} \
-            --rootfs={{rootfs}} \
-            "{{registry}}/{{image}}:{{tag}}"
+        -v ./output:/output \
+        ghcr.io/osbuild/image-builder:latest \
+            build \
+                --bootc-ref={{registry}}/{{image}}:{{tag}} \
+                --output-dir=/output \
+                --output-name='disk.img' \
+                --progress=verbose \
+                raw
 
 clean:
     rm -r ./output
