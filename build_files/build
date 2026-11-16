@@ -17,5 +17,5 @@ dnf -y install NetworkManager-ssh-selinux selinux-policy-targeted policycoreutil
 
 modules=$(ls -1 /ctx/profiles/${BUILD_PROFILE}/)
 for m in $modules ; do
-    env --chdir="/ctx/modules/$m" ./build
+    env --chdir="/ctx/profiles/${BUILD_PROFILE}/$m/" ./build
 done
