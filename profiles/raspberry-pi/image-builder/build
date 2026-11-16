@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+
+set -xeuo pipefail
+
+install -Dm644 disk.yaml -t /usr/lib/image-builder/bootc
