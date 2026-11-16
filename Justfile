@@ -75,9 +75,11 @@ disk *ARGS:
         --security-opt=label=disable \
         -v /var/lib/containers/storage:/var/lib/containers/storage \
         -v ./output:/output \
+        -v ./blueprint.toml:/blueprint.toml \
         ghcr.io/osbuild/image-builder:latest \
             build \
                 --bootc-ref={{registry}}/{{image}}:{{tag}} \
+                --blueprint=/blueprint.toml \
                 --output-dir=/output \
                 --output-name='disk.img' \
                 --progress=verbose \
