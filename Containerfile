@@ -6,7 +6,7 @@ COPY build_files /build_files
 COPY modules /modules
 COPY profiles /profiles
 
-FROM quay.io/fedora/fedora-bootc:44 as builder
+FROM quay.io/fedora/fedora-bootc:45 as builder
 ARG BUILD_PROFILE
 
 COPY cosign.pub /etc/pki/containers/coolcontainers.pub

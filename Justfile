@@ -3,7 +3,7 @@
 registry := env("BUILD_REGISTRY", "localhost")
 image := env("BUILD_IMAGE", "bootc-server")
 
-branch := env("BUILD_BRANCH", "44")
+branch := env("BUILD_BRANCH", "45")
 tag := env("BUILD_TAG", branch)
 
 base := env("BUILD_BASE", "quay.io/fedora/fedora-bootc:" + branch)
