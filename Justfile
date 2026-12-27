@@ -72,9 +72,34 @@ disk *ARGS:
                 --bootc-ref={{registry}}/{{image}}:{{tag}} \
                 --blueprint=/blueprint.toml \
                 --output-dir=/output \
-                --output-name='disk.img' \
+                --output-name="disk.img" \
                 --progress=verbose \
                 raw
+
+iso-build *ARGS:
+    buildah bud \
+        --layers=true \
+        --build-arg="TARGET_IMAGE={{registry}}/{{image}}:{{tag}}" \
+        {{ARGS}} \
+        -f installer/Containerfile \
+        -t "localhost/installer" \
+        "./installer"
+
+iso-disk *ARGS:
+    mkdir -p ./output
+    podman run \
+        --rm -it --privileged \
+        --security-opt=label=disable \
+        -v /var/lib/containers/storage:/var/lib/containers/storage \
+        -v ./output:/output \
+        ghcr.io/osbuild/image-builder:latest \
+            build \
+                --bootc-ref="localhost/installer" \
+                --bootc-default-fs=btrfs \
+                --output-dir=/output \
+                --output-name="installer.iso" \
+                --progress=verbose \
+                generic-iso
 
 rpi-firmware:
     #!/usr/bin/env bash
