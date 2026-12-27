@@ -6,7 +6,8 @@
   <port port="443" protocol="tcp"/> <!-- proxy -->
   <port port="1022" protocol="tcp"/> <!-- ssh -->
   <port port="2082" protocol="tcp"/> <!-- proxy -->
-  <port port="4443" protocol="tcp"/> <!-- yggdrasil -->
+  <port port="4440" protocol="tcp"/> <!-- ygg-global -->
+  <port port="4442" protocol="tcp"/> <!-- ygg-local -->
   <port port="8000" protocol="tcp"/> <!-- nextcloud -->
   <port port="9000" protocol="tcp"/> <!-- nextcloud -->
   <rule family="ipv4">
