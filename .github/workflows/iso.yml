@@ -15,44 +15,31 @@ on:
 jobs:
   iso:
     runs-on: ${{ inputs.runner }}
-    permissions:
-      packages: write
-      contents: read
 
     env:
-      REPO_OWNER: ${{ github.repository_owner }}
+      BUILD_REGISTRY: ghcr.io/${{ github.repository_owner }}
       BUILD_IMAGE: ${{ inputs.profile }}-bootc
       BUILD_BRANCH: 44
       BUILD_TAG: 44
       BUILD_PROFILE: ${{ inputs.profile }}
 
     steps:
-      - name: Prepare environment
-        run: |
-          echo "BUILD_REGISTRY=ghcr.io/${REPO_OWNER,,}" >> ${GITHUB_ENV}
-
       - uses: actions/checkout@v6
       - uses: extractions/setup-just@v4
 
-      - name: Pull
-        id: pull
-        run: |
-          sudo podman pull "${BUILD_REGISTRY}/${BUILD_IMAGE}:${BUILD_TAG}"
+      - name: Build installer container
+        id: build
+        run: sudo $(which just) iso-build
 
-      - name: Prepare interactive
-        id: prepare
+      - name: Build installer ISO
+        id: iso
         run: |
-          just prepare_interactive
-
-      - name: Build installer image
-        id: disk
-        run: |
-          just disk
-          sudo cp output/bootiso/install.iso ./${BUILD_IMAGE}-${BUILD_TAG}.iso
-          sudo chown $(id -u):$(id -g) ./${BUILD_IMAGE}-${BUILD_TAG}.iso
+          sudo $(which just) iso-disk
+          sudo cp output/installer.iso ./installer.iso
+          sudo chown $(id -u):$(id -g) ./installer.iso
 
       - name: Upload artefacts
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ env.BUILD_IMAGE }}-${{ env.BUILD_TAG }}
-          path: ${{ env.BUILD_IMAGE }}-${{ env.BUILD_TAG }}.iso
+          name: installer
+          path: installer.iso
