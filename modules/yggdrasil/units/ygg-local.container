@@ -1,0 +1,18 @@
+[Unit]
+Description=Yggdrasil local network
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=ygg-local
+Image=docker.io/yggdrasil-network/yggdrasil-go
+Network=host
+AddCapability=NET_ADMIN
+AddDevice=/dev/net/tun
+Volume=/etc/yggdrasil/local:/etc/yggdrasil-network:ro
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
