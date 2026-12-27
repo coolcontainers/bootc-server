@@ -19,8 +19,8 @@ jobs:
     env:
       BUILD_REGISTRY: ghcr.io/${{ github.repository_owner }}
       BUILD_IMAGE: ${{ inputs.profile }}-bootc
-      BUILD_BRANCH: 44
-      BUILD_TAG: 44
+      BUILD_BRANCH: 45
+      BUILD_TAG: latest
       BUILD_PROFILE: ${{ inputs.profile }}
 
     steps:
