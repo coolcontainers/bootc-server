@@ -10,13 +10,6 @@ base := env("BUILD_BASE", "quay.io/fedora/fedora-bootc:" + branch)
 
 profile := env("BUILD_PROFILE", "proxy")
 
-# disk image build vars
-
-bib := env("BUILD_BIB", "quay.io/centos-bootc/bootc-image-builder:latest")
-disk_type := env("BUILD_DISK_TYPE", "iso")
-bib_config := env("BUILD_BIB_CONFIG", "./bootc-image-builder.toml")
-rootfs := env("BUILD_ROOTFS", "btrfs")
-
 [private]
 pull-image name:
     #!/usr/bin/env bash
@@ -66,30 +59,76 @@ build *ARGS:
 sign digest:
     cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://SIGNING_KEY "{{registry}}/{{image}}@{{digest}}"
 
-prepare_interactive:
-    cp ./anaconda-interactive.toml "{{bib_config}}"
-
-prepare_unattended username password pubkey:
-    cp ./anaconda-unattended.toml.in "{{bib_config}}"
-    sed -i 's/@USERNAME@/{{username}}/' "{{bib_config}}"
-    sed -i 's/@PASSWORD@/{{password}}/' "{{bib_config}}"
-    sed -i 's#@PUBKEY@#{{pubkey}}#' "{{bib_config}}"
-
 disk *ARGS:
-    sudo mkdir -p output
-    sudo podman run \
+    mkdir -p ./output
+    podman run \
         --rm -it --privileged \
-        --security-opt label=type:unconfined_t \
-        -v {{bib_config}}:/config.toml:ro \
-        -v ./output:/output \
+        --security-opt=label=disable \
         -v /var/lib/containers/storage:/var/lib/containers/storage \
+        -v ./output:/output \
+        -v ./profiles/{{profile}}/image-builder/blueprint.toml:/blueprint.toml \
+        ghcr.io/osbuild/image-builder:latest \
+            build \
+                --bootc-ref={{registry}}/{{image}}:{{tag}} \
+                --blueprint=/blueprint.toml \
+                --output-dir=/output \
+                --output-name="disk.img" \
+                --progress=verbose \
+                raw
+
+iso-build *ARGS:
+    buildah bud \
+        --layers=true \
+        --build-arg="TARGET_IMAGE={{registry}}/{{image}}:{{tag}}" \
         {{ARGS}} \
-        {{bib}} \
-            --use-librepo=True \
-            --type={{disk_type}} \
-            --rootfs={{rootfs}} \
-            "{{registry}}/{{image}}:{{tag}}"
+        -f installer/Containerfile \
+        -t "localhost/installer" \
+        "./installer"
+
+iso-disk *ARGS:
+    mkdir -p ./output
+    podman run \
+        --rm -it --privileged \
+        --security-opt=label=disable \
+        -v /var/lib/containers/storage:/var/lib/containers/storage \
+        -v ./output:/output \
+        ghcr.io/osbuild/image-builder:latest \
+            build \
+                --bootc-ref="localhost/installer" \
+                --bootc-default-fs=btrfs \
+                --output-dir=/output \
+                --output-name="installer.iso" \
+                --progress=verbose \
+                generic-iso
+
+rpi-firmware:
+    #!/usr/bin/env bash
+    set -xeuo pipefail
+
+    mkdir -p output/mnt/boot
+    trap "rm -r output/mnt" EXIT
+
+    diskdev=$(losetup --find --show --partscan --sector-size 512 output/disk.img)
+    trap "losetup -d ${diskdev}; rm -r output/mnt" EXIT
+
+    mount ${diskdev}p2 output/mnt/boot
+    trap "umount -R output/mnt/boot && rm -r output/mnt && losetup -d ${diskdev}" EXIT
+    mount ${diskdev}p1 output/mnt/boot/efi
+
+    dldir=$(mktemp -d)
+    dnf download \
+        --resolve \
+        --releasever={{branch}} \
+        --forcearch=aarch64 \
+        --destdir=${dldir} \
+            uboot-images-armv8 \
+            bcm2711-firmware \
+            bcm283x-firmware \
+            bcm283x-overlays
+
+    for rpm in ${dldir}/*rpm; do rpm2cpio $rpm | cpio -idv -D output/mnt/; done
+    mv output/mnt/usr/share/uboot/rpi_arm64/u-boot.bin output/mnt/boot/efi/rpi-u-boot.bin
+    rm -r "${dldir}"
 
 clean:
     rm -r ./output
-    rm "{{bib_config}}"
