@@ -59,15 +59,6 @@ build *ARGS:
 sign digest:
     cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://SIGNING_KEY "{{registry}}/{{image}}@{{digest}}"
 
-prepare_interactive:
-    cp ./anaconda-interactive.toml "{{bib_config}}"
-
-prepare_unattended username password pubkey:
-    cp ./anaconda-unattended.toml.in "{{bib_config}}"
-    sed -i 's/@USERNAME@/{{username}}/' "{{bib_config}}"
-    sed -i 's/@PASSWORD@/{{password}}/' "{{bib_config}}"
-    sed -i 's#@PUBKEY@#{{pubkey}}#' "{{bib_config}}"
-
 disk *ARGS:
     mkdir -p ./output
     podman run \
@@ -85,6 +76,34 @@ disk *ARGS:
                 --progress=verbose \
                 raw
 
+rpi-firmware:
+    #!/usr/bin/env bash
+    set -xeuo pipefail
+
+    mkdir -p output/mnt/boot
+    trap "rm -r output/mnt" EXIT
+
+    diskdev=$(losetup --find --show --partscan --sector-size 512 output/disk.img)
+    trap "losetup -d ${diskdev}; rm -r output/mnt" EXIT
+
+    mount ${diskdev}p2 output/mnt/boot
+    trap "umount -R output/mnt/boot && rm -r output/mnt && losetup -d ${diskdev}" EXIT
+    mount ${diskdev}p1 output/mnt/boot/efi
+
+    dldir=$(mktemp -d)
+    dnf download \
+        --resolve \
+        --releasever={{branch}} \
+        --forcearch=aarch64 \
+        --destdir=${dldir} \
+            uboot-images-armv8 \
+            bcm2711-firmware \
+            bcm283x-firmware \
+            bcm283x-overlays
+
+    for rpm in ${dldir}/*rpm; do rpm2cpio $rpm | cpio -idv -D output/mnt/; done
+    mv output/mnt/usr/share/uboot/rpi_arm64/u-boot.bin output/mnt/boot/efi/rpi-u-boot.bin
+    rm -r "${dldir}"
+
 clean:
     rm -r ./output
-    rm "{{bib_config}}"
